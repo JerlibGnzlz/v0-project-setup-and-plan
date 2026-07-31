@@ -66,7 +66,7 @@ export function GaleriaImagenesSection({
             </CardTitle>
             <CardDescription>
               {maxImagenes === Infinity
-                ? 'Las imágenes se agrupan por actividad. Las primeras 4 de la landing siguen siendo globales.'
+                ? 'Las imágenes se agrupan por actividad. En la landing se muestran hasta 4 fotos por actividad.'
                 : `Sube hasta ${maxImagenes} imágenes para mostrar en la galería de la landing`}
             </CardDescription>
           </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { ImageWithSkeleton } from './image-with-skeleton'
 import { Dialog, DialogContent, DialogTrigger, DialogTitle } from '@/components/ui/dialog'
@@ -15,10 +15,16 @@ import {
   ChevronRight,
   X,
   ArrowRight,
+  FolderOpen,
 } from 'lucide-react'
 import { VideoCardModern } from './video-card-modern'
 import { useGaleria } from '@/lib/hooks/use-galeria'
+import { useConvenciones } from '@/lib/hooks/use-convenciones'
 import type { GaleriaImagen } from '@/lib/api/galeria'
+import {
+  buildConvencionTitleMap,
+  groupGaleriaImagenesByActivity,
+} from '@/lib/utils/galeria-activity'
 import { Button } from './ui/button'
 
 // Helper to check if URL is local (won't work in production)
@@ -111,22 +117,34 @@ export function GallerySection() {
   const [lightboxOpen, setLightboxOpen] = useState(false)
   const [playingVideo, setPlayingVideo] = useState<string | null>(null)
   const { data: galeria = [], isLoading } = useGaleria()
+  const { data: convenciones = [] } = useConvenciones()
 
-  // Limitar imágenes y videos para la landing page (el resto se ve en /galeria)
   const todasImagenes = galeria.filter(
     (item: GaleriaImagen) => (item.tipo === 'IMAGEN' || !item.tipo) && item.activa
   )
   const todosVideos = galeria.filter((item: GaleriaImagen) => item.tipo === 'VIDEO' && item.activa)
-  
-  // Mostrar solo 4 imágenes y 2 videos en la landing page
-  // Todas las demás se pueden ver en la página completa /galeria
-  const MAX_IMAGENES_LANDING = 4
-  const MAX_VIDEOS_LANDING = 2
-  
-  const imagenes = todasImagenes.slice(0, MAX_IMAGENES_LANDING)
-  const videos = todosVideos.slice(0, MAX_VIDEOS_LANDING)
 
-  const openLightbox = (index: number) => {
+  const convencionTitles = useMemo(
+    () => buildConvencionTitleMap(convenciones.map(c => ({ id: c.id, titulo: c.titulo }))),
+    [convenciones]
+  )
+
+  const imagenGroups = useMemo(
+    () => groupGaleriaImagenesByActivity(todasImagenes, convencionTitles),
+    [todasImagenes, convencionTitles]
+  )
+
+  const videoGroups = useMemo(
+    () => groupGaleriaImagenesByActivity(todosVideos, convencionTitles),
+    [todosVideos, convencionTitles]
+  )
+
+  const MAX_IMAGENES_POR_ACTIVIDAD_LANDING = 4
+  const MAX_VIDEOS_POR_ACTIVIDAD_LANDING = 2
+
+  const openLightbox = (imageId: string) => {
+    const index = todasImagenes.findIndex(img => img.id === imageId)
+    if (index < 0) return
     setSelectedImageIndex(index)
     setLightboxOpen(true)
   }
@@ -137,14 +155,14 @@ export function GallerySection() {
   }
 
   const nextImage = () => {
-    if (selectedImageIndex !== null && imagenes.length > 0) {
-      setSelectedImageIndex((selectedImageIndex + 1) % imagenes.length)
+    if (selectedImageIndex !== null && todasImagenes.length > 0) {
+      setSelectedImageIndex((selectedImageIndex + 1) % todasImagenes.length)
     }
   }
 
   const prevImage = () => {
-    if (selectedImageIndex !== null && imagenes.length > 0) {
-      setSelectedImageIndex((selectedImageIndex - 1 + imagenes.length) % imagenes.length)
+    if (selectedImageIndex !== null && todasImagenes.length > 0) {
+      setSelectedImageIndex((selectedImageIndex - 1 + todasImagenes.length) % todasImagenes.length)
     }
   }
 
@@ -161,7 +179,7 @@ export function GallerySection() {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [lightboxOpen, selectedImageIndex])
 
-  if (!isLoading && imagenes.length === 0 && videos.length === 0) {
+  if (!isLoading && imagenGroups.length === 0 && videoGroups.length === 0) {
     return null
   }
 
@@ -234,8 +252,8 @@ export function GallerySection() {
           </div>
         ) : (
           <>
-            {/* Images Section - Bento Grid */}
-            {imagenes.length > 0 && (
+            {/* Images Section - grouped by activity */}
+            {imagenGroups.length > 0 && (
               <AnimateOnScroll delay={100}>
                 <div className="mb-20">
                   <div className="flex items-center gap-3 mb-8">
@@ -244,67 +262,97 @@ export function GallerySection() {
                     </div>
                     <h3 className="text-2xl font-bold text-white">Fotografías</h3>
                     <div className="flex-1 h-px bg-gradient-to-r from-emerald-500/50 to-transparent ml-4" />
-                    <span className="text-white/40 text-sm">
-                      {imagenes.length} {todasImagenes.length > MAX_IMAGENES_LANDING && `de ${todasImagenes.length}`} imágenes
-                    </span>
+                    <span className="text-white/40 text-sm">{todasImagenes.length} imágenes</span>
                   </div>
 
-                  {/* Bento Grid */}
-                  <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 auto-rows-[200px] md:auto-rows-[220px]">
-                    {imagenes.map((image: GaleriaImagen, index: number) => (
-                      <AnimateOnScroll key={image.id} delay={index * 100}>
-                        <TiltCard
-                          className={`relative cursor-pointer ${getBentoClass(index)} h-full`}
-                        >
-                          <div
-                            className="relative h-full overflow-hidden rounded-xl group"
-                            onClick={() => openLightbox(index)}
-                          >
-                            {/* Glow on hover */}
-                            <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 rounded-xl blur opacity-0 group-hover:opacity-50 transition-all duration-500" />
+                  <div className="space-y-12">
+                    {imagenGroups.map(group => {
+                      const previewImagenes = group.imagenes.slice(0, MAX_IMAGENES_POR_ACTIVIDAD_LANDING)
+                      const hasMore = group.imagenes.length > MAX_IMAGENES_POR_ACTIVIDAD_LANDING
 
-                            <div className="relative h-full rounded-xl overflow-hidden border border-white/10 group-hover:border-emerald-500/50 transition-all duration-500">
-                              <ImageWithSkeleton
-                                src={image.imagenUrl || '/placeholder.svg'}
-                                alt={image.titulo}
-                                className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                              />
-
-                              {/* Gradient overlay */}
-                              <div className="absolute inset-0 bg-gradient-to-t from-[#0a1628] via-transparent to-transparent opacity-70 group-hover:opacity-40 transition-opacity duration-300" />
-
-                              {/* Hover overlay */}
-                              <div className="absolute inset-0 bg-emerald-500/0 group-hover:bg-emerald-500/20 transition-all duration-300 flex items-center justify-center">
-                                <div className="p-4 rounded-full bg-white/10 backdrop-blur-md opacity-0 group-hover:opacity-100 scale-50 group-hover:scale-100 transition-all duration-300">
-                                  <ZoomIn className="w-6 h-6 text-white" />
-                                </div>
-                              </div>
-
-                              {/* Title */}
-                              {image.titulo && (
-                                <div className="absolute bottom-0 left-0 right-0 p-4 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
-                                  <p className="text-white text-sm font-medium truncate">
-                                    {image.titulo}
-                                  </p>
-                                  {image.descripcion && (
-                                    <p className="text-white/60 text-xs truncate mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                                      {image.descripcion}
-                                    </p>
-                                  )}
-                                </div>
-                              )}
+                      return (
+                        <div key={group.key}>
+                          <div className="flex items-center gap-3 mb-6">
+                            <div className="p-2 rounded-lg bg-white/5 border border-white/10">
+                              <FolderOpen className="size-4 text-emerald-400" />
                             </div>
+                            <h4 className="text-lg font-semibold text-white">{group.label}</h4>
+                            <div className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent ml-2" />
+                            <span className="text-white/40 text-sm">
+                              {previewImagenes.length}
+                              {hasMore && ` de ${group.imagenes.length}`} imágenes
+                            </span>
                           </div>
-                        </TiltCard>
-                      </AnimateOnScroll>
-                    ))}
+
+                          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 auto-rows-[200px] md:auto-rows-[220px]">
+                            {previewImagenes.map((image: GaleriaImagen, index: number) => (
+                              <AnimateOnScroll key={image.id} delay={index * 100}>
+                                <TiltCard
+                                  className={`relative cursor-pointer ${getBentoClass(index)} h-full`}
+                                >
+                                  <div
+                                    className="relative h-full overflow-hidden rounded-xl group"
+                                    onClick={() => openLightbox(image.id)}
+                                  >
+                                    <div className="absolute -inset-1 bg-gradient-to-r from-emerald-500 via-teal-500 to-sky-500 rounded-xl blur opacity-0 group-hover:opacity-50 transition-all duration-500" />
+
+                                    <div className="relative h-full rounded-xl overflow-hidden border border-white/10 group-hover:border-emerald-500/50 transition-all duration-500">
+                                      <ImageWithSkeleton
+                                        src={image.imagenUrl || '/placeholder.svg'}
+                                        alt={image.titulo}
+                                        className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                                      />
+
+                                      <div className="absolute inset-0 bg-gradient-to-t from-[#0a1628] via-transparent to-transparent opacity-70 group-hover:opacity-40 transition-opacity duration-300" />
+
+                                      <div className="absolute inset-0 bg-emerald-500/0 group-hover:bg-emerald-500/20 transition-all duration-300 flex items-center justify-center">
+                                        <div className="p-4 rounded-full bg-white/10 backdrop-blur-md opacity-0 group-hover:opacity-100 scale-50 group-hover:scale-100 transition-all duration-300">
+                                          <ZoomIn className="w-6 h-6 text-white" />
+                                        </div>
+                                      </div>
+
+                                      {image.titulo && image.titulo !== group.label && (
+                                        <div className="absolute bottom-0 left-0 right-0 p-4 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
+                                          <p className="text-white text-sm font-medium truncate">
+                                            {image.titulo}
+                                          </p>
+                                          {image.descripcion && (
+                                            <p className="text-white/60 text-xs truncate mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                                              {image.descripcion}
+                                            </p>
+                                          )}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                </TiltCard>
+                              </AnimateOnScroll>
+                            ))}
+                          </div>
+
+                          {hasMore && (
+                            <div className="text-center mt-4">
+                              <Button
+                                onClick={() => router.push('/galeria')}
+                                variant="outline"
+                                size="sm"
+                                className="bg-white/5 border-white/20 text-white hover:bg-white/10"
+                              >
+                                Ver todas las fotos de {group.label}
+                                <ArrowRight className="w-4 h-4 ml-2" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
                 </div>
               </AnimateOnScroll>
             )}
 
-            {/* Videos Section */}
-            {videos.length > 0 && (
+            {/* Videos Section - grouped by activity */}
+            {videoGroups.length > 0 && (
               <AnimateOnScroll delay={200}>
                 <div>
                   <div className="flex items-center gap-3 mb-8">
@@ -313,13 +361,30 @@ export function GallerySection() {
                     </div>
                     <h3 className="text-2xl font-bold text-white">Videos</h3>
                     <div className="flex-1 h-px bg-gradient-to-r from-sky-500/50 to-transparent ml-4" />
-                    <span className="text-white/40 text-sm">
-                      {videos.length} {todosVideos.length > MAX_VIDEOS_LANDING && `de ${todosVideos.length}`} videos
-                    </span>
+                    <span className="text-white/40 text-sm">{todosVideos.length} videos</span>
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                    {videos.map((video: GaleriaImagen, index: number) => {
+                  <div className="space-y-12">
+                    {videoGroups.map(group => {
+                      const previewVideos = group.imagenes.slice(0, MAX_VIDEOS_POR_ACTIVIDAD_LANDING)
+                      const hasMore = group.imagenes.length > MAX_VIDEOS_POR_ACTIVIDAD_LANDING
+
+                      return (
+                        <div key={group.key}>
+                          <div className="flex items-center gap-3 mb-6">
+                            <div className="p-2 rounded-lg bg-white/5 border border-white/10">
+                              <FolderOpen className="size-4 text-sky-400" />
+                            </div>
+                            <h4 className="text-lg font-semibold text-white">{group.label}</h4>
+                            <div className="flex-1 h-px bg-gradient-to-r from-white/20 to-transparent ml-2" />
+                            <span className="text-white/40 text-sm">
+                              {previewVideos.length}
+                              {hasMore && ` de ${group.imagenes.length}`} videos
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            {previewVideos.map((video: GaleriaImagen, index: number) => {
                       // Check if video URL is local (won't work in production)
                       if (isLocalUrl(video.imagenUrl)) {
                         return (
@@ -415,25 +480,25 @@ export function GallerySection() {
                         </AnimateOnScroll>
                       )
                     })}
+                          </div>
+
+                          {hasMore && (
+                            <div className="text-center mt-4">
+                              <Button
+                                onClick={() => router.push('/galeria')}
+                                variant="outline"
+                                size="sm"
+                                className="bg-white/5 border-white/20 text-white hover:bg-white/10"
+                              >
+                                Ver todos los videos de {group.label}
+                                <ArrowRight className="w-4 h-4 ml-2" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
                   </div>
-                  
-                  {/* Mensaje si hay más videos */}
-                  {todosVideos.length > MAX_VIDEOS_LANDING && (
-                    <div className="text-center mt-8">
-                      <p className="text-white/60 text-sm mb-4">
-                        Mostrando {MAX_VIDEOS_LANDING} de {todosVideos.length} videos
-                      </p>
-                      <Button
-                        onClick={() => router.push('/galeria')}
-                        variant="outline"
-                        size="sm"
-                        className="bg-white/5 border-white/20 text-white hover:bg-white/10"
-                      >
-                        Ver todos los videos
-                        <ArrowRight className="w-4 h-4 ml-2" />
-                      </Button>
-                    </div>
-                  )}
                 </div>
               </AnimateOnScroll>
             )}
@@ -442,7 +507,7 @@ export function GallerySection() {
       </div>
 
       {/* Lightbox Modal */}
-      {lightboxOpen && selectedImageIndex !== null && imagenes[selectedImageIndex] && (
+      {lightboxOpen && selectedImageIndex !== null && todasImagenes[selectedImageIndex] && (
         <div
           className="fixed inset-0 z-50 bg-black/95 backdrop-blur-xl flex items-center justify-center"
           onClick={closeLightbox}
@@ -456,7 +521,7 @@ export function GallerySection() {
           </button>
 
           {/* Navigation */}
-          {imagenes.length > 1 && (
+          {todasImagenes.length > 1 && (
             <>
               <button
                 onClick={e => {
@@ -482,28 +547,28 @@ export function GallerySection() {
           {/* Image */}
           <div className="max-w-5xl max-h-[85vh] px-4" onClick={e => e.stopPropagation()}>
             <img
-              src={imagenes[selectedImageIndex].imagenUrl || '/placeholder.svg'}
-              alt={imagenes[selectedImageIndex].titulo}
+              src={todasImagenes[selectedImageIndex].imagenUrl || '/placeholder.svg'}
+              alt={todasImagenes[selectedImageIndex].titulo}
               className="w-full h-full object-contain rounded-xl"
             />
             {/* Caption */}
             <div className="text-center mt-4">
               <p className="text-white font-medium text-lg">
-                {imagenes[selectedImageIndex].titulo}
+                {todasImagenes[selectedImageIndex].titulo}
               </p>
-              {imagenes[selectedImageIndex].descripcion && (
-                <p className="text-white/60 mt-2">{imagenes[selectedImageIndex].descripcion}</p>
+              {todasImagenes[selectedImageIndex].descripcion && (
+                <p className="text-white/60 mt-2">{todasImagenes[selectedImageIndex].descripcion}</p>
               )}
               <p className="text-white/40 text-sm mt-2">
-                {selectedImageIndex + 1} / {imagenes.length}
+                {selectedImageIndex + 1} / {todasImagenes.length}
               </p>
             </div>
           </div>
 
           {/* Thumbnail strip */}
-          {imagenes.length > 1 && (
+          {todasImagenes.length > 1 && (
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-2 max-w-[90vw] overflow-x-auto px-4 py-2 rounded-full bg-white/5 backdrop-blur-md">
-              {imagenes.map((img: GaleriaImagen, idx: number) => (
+              {todasImagenes.map((img: GaleriaImagen, idx: number) => (
                 <button
                   key={img.id}
                   onClick={e => {
