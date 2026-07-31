@@ -76,8 +76,9 @@ export class UpdateGaleriaDto {
   categoria?: string
 
   @IsOptional()
+  @ValidateIf((_o, value) => value !== null)
   @IsString()
-  convencionId?: string
+  convencionId?: string | null
 
   @IsOptional()
   @IsInt()

@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { galeriaApi, type GaleriaImagen } from '@/lib/api/galeria'
+import { galeriaApi, type GaleriaImagen, type UpdateGaleriaPayload } from '@/lib/api/galeria'
 import { toast } from 'sonner'
 import { useSmartSync, useSmartPolling } from './use-smart-sync'
 
@@ -51,7 +51,7 @@ export function useUpdateGaleriaImagen() {
   const { notifyChange } = useSmartSync()
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Partial<GaleriaImagen> }) =>
+    mutationFn: ({ id, data }: { id: string; data: UpdateGaleriaPayload }) =>
       galeriaApi.update(id, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['galeria'] })
@@ -77,8 +77,14 @@ export function useUpdateGaleriaActivityBulk() {
         description: `${data.updated} imagen${data.updated !== 1 ? 'es' : ''} reasignada${data.updated !== 1 ? 's' : ''}`,
       })
     },
-    onError: () => {
-      toast.error('Error al renombrar la carpeta de actividad')
+    onError: (error: unknown) => {
+      const message =
+        error && typeof error === 'object' && 'response' in error
+          ? (error as { response?: { data?: { message?: string } } }).response?.data?.message
+          : undefined
+      toast.error('Error al renombrar la carpeta de actividad', {
+        description: typeof message === 'string' ? message : 'Verifica que estés logueado como admin',
+      })
     },
   })
 }
