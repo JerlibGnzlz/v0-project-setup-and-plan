@@ -132,6 +132,46 @@ export function useCreateInscripcion() {
   })
 }
 
+export function useDeleteInscripcion() {
+  const queryClient = useQueryClient()
+  const { notifyChange } = useSmartSync()
+
+  return useMutation({
+    mutationFn: (id: string) => inscripcionesApi.deleteInscripcion(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['inscripciones'] })
+      queryClient.invalidateQueries({ queryKey: ['pagos'] })
+      notifyChange('inscripciones')
+      toast.success('Inscripción eliminada', {
+        description: 'Se eliminó la inscripción y todos sus pagos',
+      })
+    },
+    onError: () => {
+      toast.error('Error al eliminar la inscripción')
+    },
+  })
+}
+
+export function useDeleteAllInscripcionesByConvencion() {
+  const queryClient = useQueryClient()
+  const { notifyChange } = useSmartSync()
+
+  return useMutation({
+    mutationFn: (convencionId: string) => inscripcionesApi.deleteAllByConvencion(convencionId),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['inscripciones'] })
+      queryClient.invalidateQueries({ queryKey: ['pagos'] })
+      notifyChange('inscripciones')
+      toast.success('Inscripciones eliminadas', {
+        description: `Se eliminaron ${data.deleted} inscripción(es) y sus pagos`,
+      })
+    },
+    onError: () => {
+      toast.error('Error al eliminar las inscripciones de la convención')
+    },
+  })
+}
+
 export function useCancelarInscripcion() {
   const queryClient = useQueryClient()
   const { notifyChange } = useSmartSync()

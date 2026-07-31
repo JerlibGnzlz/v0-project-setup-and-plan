@@ -861,16 +861,80 @@ export class InscripcionesService {
     }
 
     /**
-     * Elimina una inscripción
+     * Elimina una inscripción y sus pagos (cascade)
      */
-    async removeInscripcion(id: string): Promise<Inscripcion> {
-        await this.findOneInscripcion(id) // Verifica existencia
+    async removeInscripcion(
+        id: string,
+        userId?: string,
+        userEmail?: string
+    ): Promise<Inscripcion> {
+        const inscripcion = await this.findOneInscripcion(id)
 
-        this.logger.warn(`🗑️ Eliminando inscripción: ${id}`)
+        this.logger.warn(
+            `🗑️ Eliminando inscripción: ${id} (${inscripcion.nombre} ${inscripcion.apellido})`
+        )
 
-        return this.prisma.inscripcion.delete({
+        const deleted = await this.prisma.inscripcion.delete({
             where: { id },
         })
+
+        await this.auditService.log({
+            entityType: 'INSCRIPCION',
+            entityId: id,
+            action: 'DELETE',
+            userId,
+            userEmail,
+            metadata: {
+                inscripcionId: id,
+                convencionId: inscripcion.convencionId,
+                nombre: `${inscripcion.nombre} ${inscripcion.apellido}`,
+                email: inscripcion.email,
+            },
+        })
+
+        return deleted
+    }
+
+    /**
+     * Elimina todas las inscripciones (y pagos) de una convención
+     */
+    async removeAllByConvencion(
+        convencionId: string,
+        userId?: string,
+        userEmail?: string
+    ): Promise<{ deleted: number; convencionId: string }> {
+        const convencion = await this.prisma.convencion.findUnique({
+            where: { id: convencionId },
+            select: { id: true, titulo: true },
+        })
+
+        if (!convencion) {
+            throw new NotFoundException(`Convención ${convencionId} no encontrada`)
+        }
+
+        const deleted = await this.prisma.inscripcion.deleteMany({
+            where: { convencionId },
+        })
+
+        this.logger.warn(
+            `🗑️ Eliminadas ${deleted.count} inscripciones de convención: ${convencion.titulo} (${convencionId})`
+        )
+
+        await this.auditService.log({
+            entityType: 'INSCRIPCION',
+            entityId: convencionId,
+            action: 'DELETE',
+            userId,
+            userEmail,
+            metadata: {
+                convencionId,
+                convencionTitulo: convencion.titulo,
+                inscripcionesEliminadas: deleted.count,
+                bulk: true,
+            },
+        })
+
+        return { deleted: deleted.count, convencionId }
     }
 
     /**

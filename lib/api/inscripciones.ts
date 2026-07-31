@@ -185,6 +185,19 @@ export const inscripcionesApi = {
     return response.data
   },
 
+  deleteInscripcion: async (id: string): Promise<void> => {
+    await apiClient.delete(`/inscripciones/${id}`)
+  },
+
+  deleteAllByConvencion: async (
+    convencionId: string
+  ): Promise<{ deleted: number; convencionId: string }> => {
+    const response = await apiClient.delete<{ deleted: number; convencionId: string }>(
+      `/inscripciones/bulk/convencion/${convencionId}`
+    )
+    return response.data
+  },
+
   cancelarInscripcion: async (id: string, motivo?: string): Promise<Inscripcion> => {
     const response = await apiClient.post<Inscripcion>(`/inscripciones/${id}/cancelar`, { motivo })
     return response.data

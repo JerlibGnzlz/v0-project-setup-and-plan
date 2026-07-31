@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { useInscripciones, useInscripcionesStats, useCreateInscripcion, useCancelarInscripcion, useRehabilitarInscripcion, useReporteIngresos, useEnviarRecordatorios, useUpdateInscripcion } from '@/lib/hooks/use-inscripciones'
+import { useInscripciones, useInscripcionesStats, useCreateInscripcion, useCancelarInscripcion, useRehabilitarInscripcion, useReporteIngresos, useEnviarRecordatorios, useUpdateInscripcion, useDeleteInscripcion, useDeleteAllInscripcionesByConvencion } from '@/lib/hooks/use-inscripciones'
 import { useCreatePago, useUpdatePago } from '@/lib/hooks/use-pagos'
 import { useConvenciones } from '@/lib/hooks/use-convencion'
 import { useSmartSync, useSmartPolling } from '@/lib/hooks/use-smart-sync'
@@ -39,7 +39,7 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { Textarea } from '@/components/ui/textarea'
-import { Search, UserCheck, ChevronLeft, Mail, Phone, MapPin, Calendar, FileText, CreditCard, Plus, DollarSign, CheckCircle2, Image as ImageIcon, X, Printer, Download, Sparkles, Smartphone, Globe, User, UserPlus, Star, Bell, TrendingUp, XCircle, BarChart3, AlertTriangle, Loader2, Pencil, Save, RefreshCw } from 'lucide-react'
+import { Search, UserCheck, ChevronLeft, Mail, Phone, MapPin, Calendar, FileText, CreditCard, Plus, DollarSign, CheckCircle2, Image as ImageIcon, X, Printer, Download, Sparkles, Smartphone, Globe, User, UserPlus, Star, Bell, TrendingUp, XCircle, BarChart3, AlertTriangle, Loader2, Pencil, Save, RefreshCw, Trash2 } from 'lucide-react'
 import Image from 'next/image'
 import { ComprobanteViewerDialog } from '@/components/admin/shared/comprobante-viewer-dialog'
 import { ComprobanteUpload } from '@/components/ui/comprobante-upload'
@@ -128,6 +128,8 @@ export default function InscripcionesPage() {
     const createInscripcionMutation = useCreateInscripcion()
     const cancelarInscripcionMutation = useCancelarInscripcion()
     const rehabilitarInscripcionMutation = useRehabilitarInscripcion()
+    const deleteInscripcionMutation = useDeleteInscripcion()
+    const deleteAllByConvencionMutation = useDeleteAllInscripcionesByConvencion()
     const enviarRecordatoriosMutation = useEnviarRecordatorios()
     const updateInscripcionMutation = useUpdateInscripcion()
 
@@ -137,6 +139,9 @@ export default function InscripcionesPage() {
     const [showCancelarDialog, setShowCancelarDialog] = useState(false)
     const [inscripcionACancelar, setInscripcionACancelar] = useState<any>(null)
     const [motivoCancelacion, setMotivoCancelacion] = useState('')
+    const [showEliminarDialog, setShowEliminarDialog] = useState(false)
+    const [inscripcionAEliminar, setInscripcionAEliminar] = useState<any>(null)
+    const [showEliminarTodasDialog, setShowEliminarTodasDialog] = useState(false)
     const [resultadoRecordatorios, setResultadoRecordatorios] = useState<any>(null)
 
     // Estados para editar inscripción
@@ -369,6 +374,31 @@ export default function InscripcionesPage() {
             await rehabilitarInscripcionMutation.mutateAsync(inscripcionId)
         } catch (error) {
             console.error('Error al rehabilitar inscripción:', error)
+        }
+    }
+
+    const handleEliminarInscripcion = async () => {
+        if (!inscripcionAEliminar) return
+
+        try {
+            await deleteInscripcionMutation.mutateAsync(inscripcionAEliminar.id)
+            setShowEliminarDialog(false)
+            setInscripcionAEliminar(null)
+        } catch (error) {
+            console.error('Error al eliminar inscripción:', error)
+        }
+    }
+
+    const handleEliminarTodasInscripciones = async () => {
+        if (!convencionSeleccionada?.id) return
+
+        try {
+            await deleteAllByConvencionMutation.mutateAsync(convencionSeleccionada.id)
+            setShowEliminarTodasDialog(false)
+            setConvencionFilter('todos')
+            setCurrentPage(1)
+        } catch (error) {
+            console.error('Error al eliminar inscripciones de la convención:', error)
         }
     }
 
@@ -899,6 +929,18 @@ export default function InscripcionesPage() {
                                     <Printer className="size-4 mr-2" />
                                     Imprimir
                                 </Button>
+                                {convencionSeleccionada && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setShowEliminarTodasDialog(true)}
+                                        className="border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                    >
+                                        <Trash2 className="size-4 mr-2" />
+                                        Eliminar todas
+                                    </Button>
+                                )}
                             </div>
                         </div>
                     </CardHeader>
@@ -1191,6 +1233,19 @@ export default function InscripcionesPage() {
                                                                     Rehabilitar
                                                                 </Button>
                                                             )}
+                                                            <Button
+                                                                variant="ghost"
+                                                                size="sm"
+                                                                onClick={() => {
+                                                                    setInscripcionAEliminar(insc)
+                                                                    setShowEliminarDialog(true)
+                                                                }}
+                                                                className="h-6 text-xs text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30"
+                                                                title="Eliminar permanentemente la inscripción y todos sus pagos"
+                                                            >
+                                                                <Trash2 className="size-3 mr-1" />
+                                                                Eliminar
+                                                            </Button>
                                                         </div>
                                                     </div>
 
@@ -1839,6 +1894,93 @@ export default function InscripcionesPage() {
                         <AlertDialogCancel onClick={() => { setInscripcionACancelar(null); setMotivoCancelacion('') }}>Volver</AlertDialogCancel>
                         <AlertDialogAction onClick={handleCancelarInscripcion} disabled={cancelarInscripcionMutation.isPending} className="bg-red-600 hover:bg-red-700">
                             {cancelarInscripcionMutation.isPending ? (<><Loader2 className="size-4 mr-2 animate-spin" />Cancelando...</>) : 'Sí, cancelar inscripción'}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Alert Dialog: Eliminar Inscripción */}
+            <AlertDialog open={showEliminarDialog} onOpenChange={setShowEliminarDialog}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2 text-red-600">
+                            <Trash2 className="size-5" />
+                            Eliminar Inscripción
+                        </AlertDialogTitle>
+                        <AlertDialogDescription asChild>
+                            <div className="space-y-3">
+                                <p>
+                                    ¿Eliminar permanentemente la inscripción de{' '}
+                                    <strong>
+                                        {inscripcionAEliminar?.nombre} {inscripcionAEliminar?.apellido}
+                                    </strong>
+                                    ?
+                                </p>
+                                <p className="text-red-600 font-medium">
+                                    Se borrarán todos los pagos y comprobantes asociados. Esta acción no se puede deshacer.
+                                </p>
+                            </div>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel onClick={() => setInscripcionAEliminar(null)}>Volver</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleEliminarInscripcion}
+                            disabled={deleteInscripcionMutation.isPending}
+                            className="bg-red-600 hover:bg-red-700"
+                        >
+                            {deleteInscripcionMutation.isPending ? (
+                                <>
+                                    <Loader2 className="size-4 mr-2 animate-spin" />
+                                    Eliminando...
+                                </>
+                            ) : (
+                                'Sí, eliminar permanentemente'
+                            )}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            {/* Alert Dialog: Eliminar todas las inscripciones de una convención */}
+            <AlertDialog open={showEliminarTodasDialog} onOpenChange={setShowEliminarTodasDialog}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2 text-red-600">
+                            <Trash2 className="size-5" />
+                            Eliminar todas las inscripciones
+                        </AlertDialogTitle>
+                        <AlertDialogDescription asChild>
+                            <div className="space-y-3">
+                                <p>
+                                    ¿Eliminar todas las inscripciones de{' '}
+                                    <strong>{convencionSeleccionada?.titulo}</strong>?
+                                </p>
+                                <p className="text-red-600 font-medium">
+                                    Se borrarán {estadisticas.total} inscripción(es) con todos sus pagos y comprobantes.
+                                    Ideal para limpiar datos después de que pasó la convención.
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                    La convención en sí no se elimina. Para borrar la convención completa, usá el panel principal.
+                                </p>
+                            </div>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Volver</AlertDialogCancel>
+                        <AlertDialogAction
+                            onClick={handleEliminarTodasInscripciones}
+                            disabled={deleteAllByConvencionMutation.isPending}
+                            className="bg-red-600 hover:bg-red-700"
+                        >
+                            {deleteAllByConvencionMutation.isPending ? (
+                                <>
+                                    <Loader2 className="size-4 mr-2 animate-spin" />
+                                    Eliminando...
+                                </>
+                            ) : (
+                                'Sí, eliminar todas'
+                            )}
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

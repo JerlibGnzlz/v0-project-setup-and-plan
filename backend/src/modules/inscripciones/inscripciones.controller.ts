@@ -135,9 +135,22 @@ export class InscripcionesController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Delete('bulk/convencion/:convencionId')
+  removeAllByConvencion(
+    @Request() req: AuthenticatedRequest,
+    @Param('convencionId') convencionId: string
+  ) {
+    return this.inscripcionesService.removeAllByConvencion(
+      convencionId,
+      req.user?.id,
+      req.user?.email
+    )
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.inscripcionesService.removeInscripcion(id)
+  remove(@Request() req: AuthenticatedRequest, @Param('id') id: string) {
+    return this.inscripcionesService.removeInscripcion(id, req.user?.id, req.user?.email)
   }
 
   @UseGuards(JwtAuthGuard)

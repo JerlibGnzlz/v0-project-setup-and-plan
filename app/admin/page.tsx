@@ -128,7 +128,11 @@ export default function AdminDashboard() {
   }
 
   const handleDeleteConvencion = async (id: string, titulo: string) => {
-    if (!confirm(`¿Estás seguro de eliminar "${titulo}"? Esta acción no se puede deshacer.`)) {
+    if (
+      !confirm(
+        `¿Eliminar "${titulo}" y TODAS sus inscripciones, pagos y comprobantes? Esta acción no se puede deshacer.`
+      )
+    ) {
       return
     }
 
