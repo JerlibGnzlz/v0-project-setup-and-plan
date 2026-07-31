@@ -196,7 +196,9 @@ export class NotificationListener {
           userId: event.userId,
           data: event.data,
           priority: event.priority || 'normal',
-          channels: event.channels || ['email'], // Solo email para recordatorios masivos
+          // Por defecto solo push: el email directo ya se envió en InscripcionesService.
+          // Los eventos que necesitan email deben setear channels explícitamente.
+          channels: event.channels || ['push'],
         },
         jobOptions
       )
@@ -238,6 +240,15 @@ export class NotificationListener {
    */
   private async processDirectly(event: BaseNotificationEvent): Promise<boolean> {
     try {
+      const channels = event.channels || ['push']
+
+      if (!channels.includes('email')) {
+        this.logger.log(
+          `ℹ️ Evento ${event.type} para ${event.email}: email omitido (channels: ${channels.join(', ')})`
+        )
+        return true
+      }
+
       this.logger.log(`🔄 Procesando notificación directamente para ${event.email} (tipo: ${event.type})`)
       
       // Importar dinámicamente para evitar dependencias circulares

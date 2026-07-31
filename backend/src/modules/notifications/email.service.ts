@@ -16,6 +16,10 @@ export class EmailService {
   private brevoApi: TransactionalEmailsApi | null = null
   private emailProvider: EmailProvider = 'smtp'
 
+  /** Evita envíos duplicados del mismo email en ventana corta (instancias compartidas) */
+  private static recentSends = new Map<string, number>()
+  private static readonly DEDUP_TTL_MS = 5 * 60 * 1000
+
   constructor() {
     const providerEnv = (process.env.EMAIL_PROVIDER || 'smtp').toLowerCase()
 
@@ -175,22 +179,30 @@ export class EmailService {
     body: string,
     data?: NotificationData
   ): Promise<boolean> {
-    if (!to || !to.includes('@')) {
+    if (!this.isValidEmail(to)) {
       this.logger.error(`❌ Email de destino inválido: ${to}`)
       return false
+    }
+
+    if (this.isDuplicateSend(to, title, data)) {
+      this.logger.warn(`⚠️ Email duplicado omitido para ${to} (tipo: ${data?.type || 'general'})`)
+      return true
     }
 
     // Prioridad: Brevo API (funciona en Digital Ocean). Si está configurado, no se usa Gmail/SMTP.
     if (this.brevoApi) {
       this.logger.log(`📧 [EmailService] Usando Brevo API para enviar a ${to}`)
       const result = await this.sendWithBrevoApi(to, title, body, data)
+      if (result) this.markSent(to, title, data)
       return result
     }
 
     // Fallback: SMTP (solo si Brevo API no está configurado)
     if (this.transporter) {
       this.logger.log(`📧 [EmailService] Usando SMTP para enviar a ${to}`)
-      return this.sendWithSMTP(to, title, body, data)
+      const result = await this.sendWithSMTP(to, title, body, data)
+      if (result) this.markSent(to, title, data)
+      return result
     }
 
     this.logger.error('❌ No hay proveedor de email configurado')
@@ -438,5 +450,38 @@ export class EmailService {
     if (typeof value === 'string') return value
     if (typeof value === 'number') return value.toString()
     return null
+  }
+
+  private isValidEmail(email: string): boolean {
+    if (!email || typeof email !== 'string') return false
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  }
+
+  private getDedupKey(to: string, title: string, data?: NotificationData): string {
+    const type = typeof data?.type === 'string' ? data.type : 'general'
+    return `${type}:${to.toLowerCase().trim()}:${title}`
+  }
+
+  private isDuplicateSend(to: string, title: string, data?: NotificationData): boolean {
+    const key = this.getDedupKey(to, title, data)
+    const lastSent = EmailService.recentSends.get(key)
+    if (lastSent && Date.now() - lastSent < EmailService.DEDUP_TTL_MS) {
+      return true
+    }
+    return false
+  }
+
+  private markSent(to: string, title: string, data?: NotificationData): void {
+    const key = this.getDedupKey(to, title, data)
+    EmailService.recentSends.set(key, Date.now())
+
+    if (EmailService.recentSends.size > 500) {
+      const now = Date.now()
+      for (const [entryKey, sentAt] of EmailService.recentSends) {
+        if (now - sentAt > EmailService.DEDUP_TTL_MS) {
+          EmailService.recentSends.delete(entryKey)
+        }
+      }
+    }
   }
 }

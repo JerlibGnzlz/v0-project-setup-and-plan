@@ -1,7 +1,9 @@
 import { Controller, Post, Get, UseGuards, Body } from '@nestjs/common'
+import { Throttle } from '@nestjs/throttler'
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard'
 import { EmailService } from './email.service'
 import { EmailDiagnosticService } from './email-diagnostic.service'
+import { TestEmailDto } from './dto/test-email.dto'
 import { Logger } from '@nestjs/common'
 
 @Controller('notifications/test-email')
@@ -34,9 +36,9 @@ export class EmailTestController {
    */
   @Post()
   @UseGuards(JwtAuthGuard)
-  async testEmail(@Body() body: { to: string }) {
+  @Throttle({ default: { limit: 3, ttl: 60000 } })
+  async testEmail(@Body() body: TestEmailDto) {
     try {
-      // Primero diagnosticar la configuración
       const diagnostico = await this.emailDiagnostic.diagnosticarConfiguracion()
       
       if (!diagnostico.configured) {
@@ -48,7 +50,6 @@ export class EmailTestController {
         }
       }
 
-      // Intentar enviar el email de prueba
       const resultado = await this.emailDiagnostic.probarEnvio(body.to)
 
       return {

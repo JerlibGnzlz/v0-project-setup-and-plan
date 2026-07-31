@@ -5,6 +5,12 @@
 
 import { NotificationData } from '../types/notification.types'
 
+/** Canales cuando el email ya se envió directamente (solo push/web async) */
+export const NOTIFICATION_CHANNELS_PUSH_ONLY: ('email' | 'push' | 'web')[] = ['push']
+
+/** Canales cuando el email debe enviarse vía cola/evento (sin envío directo previo) */
+export const NOTIFICATION_CHANNELS_EMAIL_ONLY: ('email' | 'push' | 'web')[] = ['email']
+
 export enum NotificationEventType {
   // Eventos de pagos
   PAGO_VALIDADO = 'pago.validado',

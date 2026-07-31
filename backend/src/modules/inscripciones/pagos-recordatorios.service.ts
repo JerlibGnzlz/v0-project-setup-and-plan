@@ -2,12 +2,17 @@ import { Injectable, Logger } from '@nestjs/common'
 import { Cron, CronExpression } from '@nestjs/schedule'
 import { PrismaService } from '../../prisma/prisma.service'
 import { NotificationsService } from '../notifications/notifications.service'
-import { PagoRecordatorioEvent, NotificationEventType } from '../notifications/events/notification.events'
+import {
+  PagoRecordatorioEvent,
+  NotificationEventType,
+  NOTIFICATION_CHANNELS_EMAIL_ONLY,
+} from '../notifications/events/notification.events'
 import { EventEmitter2 } from '@nestjs/event-emitter'
+
 
 /**
  * Servicio para enviar recordatorios de pagos pendientes
- * Se ejecuta diariamente a las 9:00 AM
+ * Se ejecuta semanalmente los lunes a las 9:00 AM
  */
 @Injectable()
 export class PagosRecordatoriosService {
@@ -22,9 +27,9 @@ export class PagosRecordatoriosService {
   /**
    * Envía recordatorios de pagos pendientes diariamente a las 9:00 AM
    */
-  @Cron('0 9 * * *') // Diariamente a las 9:00 AM
+  @Cron('0 9 * * 1') // Semanalmente los lunes a las 9:00 AM
   async enviarRecordatoriosPagosPendientes() {
-    this.logger.log('🔔 Iniciando envío de recordatorios de pagos pendientes...')
+    this.logger.log('🔔 Iniciando envío semanal de recordatorios de pagos pendientes...')
 
     try {
       // Buscar inscripciones activas con pagos pendientes
@@ -136,6 +141,7 @@ export class PagosRecordatoriosService {
               nombre: inscripcion.nombre,
               apellido: inscripcion.apellido || '',
             })
+            event.channels = NOTIFICATION_CHANNELS_EMAIL_ONLY
 
             this.eventEmitter.emit(NotificationEventType.PAGO_RECORDATORIO, event)
           } catch (eventError) {

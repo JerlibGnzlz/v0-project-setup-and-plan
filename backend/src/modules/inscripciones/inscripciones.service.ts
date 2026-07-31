@@ -38,6 +38,8 @@ import {
     InscripcionConfirmadaEvent,
     InscripcionCanceladaEvent,
     NotificationEventType,
+    NOTIFICATION_CHANNELS_PUSH_ONLY,
+    NOTIFICATION_CHANNELS_EMAIL_ONLY,
 } from '../notifications/events/notification.events'
 import { NotificationsService } from '../notifications/notifications.service'
 import { AuditService } from '../../common/services/audit.service'
@@ -758,6 +760,7 @@ export class InscripcionesService {
                     nombre: inscripcion.nombre,
                     apellido: inscripcion.apellido || '',
                 })
+                event.channels = NOTIFICATION_CHANNELS_PUSH_ONLY
 
                 this.eventEmitter.emit(NotificationEventType.INSCRIPCION_CREADA, event)
                 this.logger.log(`📬 Evento INSCRIPCION_CREADA emitido para ${inscripcion.email}`)
@@ -1487,6 +1490,7 @@ export class InscripcionesService {
                 nombre: inscripcion.nombre,
                 apellido: inscripcion.apellido || '',
             })
+            event.channels = NOTIFICATION_CHANNELS_PUSH_ONLY
 
             // IMPORTANTE: Enviar email directamente ANTES de emitir evento
             // Esto asegura que el email se envíe incluso si el evento falla
@@ -1808,6 +1812,7 @@ export class InscripcionesService {
                         nombre: inscripcionCompleta.nombre,
                         apellido: inscripcionCompleta.apellido || '',
                     })
+                    event.channels = NOTIFICATION_CHANNELS_PUSH_ONLY
 
                     // IMPORTANTE: Enviar email directamente ANTES de emitir evento
                     // Esto asegura que el email se envíe incluso si el evento falla
@@ -2166,6 +2171,7 @@ export class InscripcionesService {
                 nombre: inscripcion.nombre,
                 apellido: inscripcion.apellido || '',
             })
+            event.channels = NOTIFICATION_CHANNELS_PUSH_ONLY
 
             // IMPORTANTE: Enviar email directamente ANTES de emitir evento
             // Esto asegura que el email se envíe incluso si el evento falla
@@ -2332,6 +2338,7 @@ export class InscripcionesService {
                 nombre: inscripcion.nombre,
                 apellido: inscripcion.apellido || '',
             })
+            event.channels = NOTIFICATION_CHANNELS_PUSH_ONLY
 
             // IMPORTANTE: Enviar email directamente ANTES de emitir evento
             // Esto asegura que el email se envíe incluso si el evento falla
@@ -2899,6 +2906,7 @@ export class InscripcionesService {
                                         nombre: inscripcion.nombre,
                                         apellido: inscripcion.apellido || '',
                                     })
+                                    event.channels = NOTIFICATION_CHANNELS_PUSH_ONLY
                                     // Emitir evento de forma asíncrona (no bloquea)
                                     this.eventEmitter.emit(NotificationEventType.PAGO_RECORDATORIO, event)
                                     this.logger.log(`📬 Evento PAGO_RECORDATORIO emitido (opcional) para ${inscripcion.email}`)
@@ -3257,6 +3265,7 @@ export class InscripcionesService {
                 convencionTitulo: inscripcion.convencion?.titulo || 'Convención',
                 motivo,
             })
+            event.channels = NOTIFICATION_CHANNELS_EMAIL_ONLY
 
             this.eventEmitter.emit(NotificationEventType.INSCRIPCION_CANCELADA, event)
             this.logger.log(`📬 Evento INSCRIPCION_CANCELADA emitido para ${inscripcion.email}`)

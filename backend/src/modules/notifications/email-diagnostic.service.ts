@@ -69,8 +69,10 @@ export class EmailDiagnosticService {
     const configured =
       (provider === 'sendgrid' && process.env.SENDGRID_API_KEY && process.env.SENDGRID_FROM_EMAIL) ||
       (provider === 'resend' && process.env.RESEND_API_KEY && process.env.RESEND_FROM_EMAIL) ||
+      (provider === 'brevo-api' && !!process.env.BREVO_API_KEY?.startsWith('xkeysib-')) ||
       (provider === 'gmail' && process.env.SMTP_USER && process.env.SMTP_PASSWORD) ||
-      (provider === 'smtp' && process.env.SMTP_USER && process.env.SMTP_PASSWORD)
+      (provider === 'smtp' && process.env.SMTP_USER && process.env.SMTP_PASSWORD) ||
+      (!!process.env.BREVO_API_KEY?.startsWith('xkeysib-'))
 
     return {
       provider,
