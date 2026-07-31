@@ -41,6 +41,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Search, UserCheck, ChevronLeft, Mail, Phone, MapPin, Calendar, FileText, CreditCard, Plus, DollarSign, CheckCircle2, Image as ImageIcon, X, Printer, Download, Sparkles, Smartphone, Globe, User, UserPlus, Star, Bell, TrendingUp, XCircle, BarChart3, AlertTriangle, Loader2, Pencil, Save, RefreshCw } from 'lucide-react'
 import Image from 'next/image'
+import { ComprobanteViewerDialog } from '@/components/admin/shared/comprobante-viewer-dialog'
 import { ComprobanteUpload } from '@/components/ui/comprobante-upload'
 import { uploadApi } from '@/lib/api/upload'
 import { ScrollReveal } from '@/components/scroll-reveal'
@@ -1303,35 +1304,12 @@ export default function InscripcionesPage() {
                                                                                         </span>
                                                                                     )}
                                                                                     {cuota.pago.comprobanteUrl && (
-                                                                                        <Dialog>
-                                                                                            <DialogTrigger asChild>
-                                                                                                <Button
-                                                                                                    variant="ghost"
-                                                                                                    size="sm"
-                                                                                                    className="h-6 text-xs hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                                                                                                >
-                                                                                                    <ImageIcon className="size-3 mr-1" />
-                                                                                                    Ver
-                                                                                                </Button>
-                                                                                            </DialogTrigger>
-                                                                                            <DialogContent className="max-w-2xl">
-                                                                                                <DialogHeader>
-                                                                                                    <DialogTitle>Comprobante de Pago</DialogTitle>
-                                                                                                    <DialogDescription>
-                                                                                                        Cuota {cuota.numero} - {insc.nombre} {insc.apellido}
-                                                                                                        {cuota.pago.referencia && ` - ${cuota.pago.referencia}`}
-                                                                                                    </DialogDescription>
-                                                                                                </DialogHeader>
-                                                                                                <div className="relative w-full h-[500px] rounded-lg overflow-hidden border bg-muted/30">
-                                                                                                    <Image
-                                                                                                        src={cuota.pago.comprobanteUrl}
-                                                                                                        alt="Comprobante de pago"
-                                                                                                        fill
-                                                                                                        className="object-contain"
-                                                                                                    />
-                                                                                                </div>
-                                                                                            </DialogContent>
-                                                                                        </Dialog>
+                                                                                        <ComprobanteViewerDialog
+                                                                                            comprobanteUrl={cuota.pago.comprobanteUrl}
+                                                                                            description={`Cuota ${cuota.numero} - ${insc.nombre} ${insc.apellido}${
+                                                                                                cuota.pago.referencia ? ` - ${cuota.pago.referencia}` : ''
+                                                                                            }`}
+                                                                                        />
                                                                                     )}
                                                                                 </>
                                                                             ) : (

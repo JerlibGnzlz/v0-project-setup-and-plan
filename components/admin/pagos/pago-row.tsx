@@ -1,21 +1,12 @@
 'use client'
 
-import Image from 'next/image'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
+import { ComprobanteViewerDialog } from '@/components/admin/shared/comprobante-viewer-dialog'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   CheckSquare,
   Square,
-  ImageIcon,
   CheckCircle,
   XCircle,
   RefreshCw,
@@ -212,34 +203,11 @@ export function PagoRow({
       </td>
       <td className="p-2">
         {pago.comprobanteUrl ? (
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 text-[10px] px-2 hover:bg-amber-50 dark:hover:bg-amber-950/30"
-              >
-                <ImageIcon className="size-3 mr-0.5" />
-                Ver
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Comprobante de Pago</DialogTitle>
-                <DialogDescription>
-                  {nombreCompleto} - {pago.referencia || 'Sin referencia'}
-                </DialogDescription>
-              </DialogHeader>
-              <div className="relative w-full h-[500px] rounded-lg overflow-hidden border">
-                <Image
-                  src={pago.comprobanteUrl}
-                  alt="Comprobante de pago"
-                  fill
-                  className="object-contain"
-                />
-              </div>
-            </DialogContent>
-          </Dialog>
+          <ComprobanteViewerDialog
+            comprobanteUrl={pago.comprobanteUrl}
+            description={`${nombreCompleto} - ${pago.referencia || 'Sin referencia'}`}
+            triggerClassName="h-7 text-[10px] px-2 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+          />
         ) : (
           <span className="text-[10px] text-muted-foreground">Sin comprobante</span>
         )}

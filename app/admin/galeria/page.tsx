@@ -17,6 +17,7 @@ import {
   GaleriaImagenesSection,
   GaleriaVideosSection,
   GaleriaUploadImagenDialog,
+  type GaleriaBulkImageItem,
   GaleriaUploadVideoDialog,
   GaleriaEditVideoDialog,
   GaleriaDeleteDialog,
@@ -30,11 +31,9 @@ const MAX_VIDEO_DURATION = 120 // 2 minutos máximo
 
 export default function GaleriaPage() {
   const [isUploadingImage, setIsUploadingImage] = useState(false)
+  const [isBulkUploadingImages, setIsBulkUploadingImages] = useState(false)
   const [isUploadingVideo, setIsUploadingVideo] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
-  const [imageUrl, setImageUrl] = useState<string>('')
-  const [imageTitulo, setImageTitulo] = useState<string>('')
-  const [imageDescripcion, setImageDescripcion] = useState<string>('')
 
   // Estados para video
   const [videoTitulo, setVideoTitulo] = useState<string>('')
@@ -76,39 +75,48 @@ export default function GaleriaPage() {
   }, [videoPreview])
 
   // Handlers
-  const handleImageUpload = async (data: {
-    titulo: string
-    descripcion: string
-    imagenUrl: string
-  }) => {
-    try {
-      await createMutation.mutateAsync({
-        titulo: data.titulo,
-        descripcion: data.descripcion || undefined,
-        imagenUrl: data.imagenUrl,
-        tipo: 'IMAGEN' as TipoGaleria,
-        activa: true,
-        orden: imagenes.length,
-      })
+  const handleBulkImageUpload = async (items: GaleriaBulkImageItem[], descripcion: string) => {
+    setIsBulkUploadingImages(true)
+    let success = 0
+    let failed = 0
+    const startOrder = imagenes.length
 
-      setIsUploadingImage(false)
-      setImageUrl('')
-      setImageTitulo('')
-      setImageDescripcion('')
-    } catch (error: unknown) {
-      const errorMessage =
-        error && typeof error === 'object' && 'message' in error
-          ? String(error.message)
-          : 'No se pudo agregar la imagen'
-      toast.error('Error al agregar imagen', {
-        description: errorMessage,
-      })
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]
+      try {
+        const uploadResult = await uploadApi.uploadGaleriaImage(item.file)
+        await createMutation.mutateAsync({
+          titulo: item.titulo.trim(),
+          descripcion: descripcion || undefined,
+          imagenUrl: uploadResult.url,
+          tipo: 'IMAGEN' as TipoGaleria,
+          activa: true,
+          orden: startOrder + i,
+        })
+        success++
+      } catch (error: unknown) {
+        failed++
+        const errorMessage =
+          error && typeof error === 'object' && 'message' in error
+            ? String(error.message)
+            : item.file.name
+        console.error('[GaleriaPage] Error subiendo imagen:', errorMessage)
+      }
     }
-  }
 
-  const handleImageFileUpload = async (file: File): Promise<string> => {
-    const uploadResult = await uploadApi.uploadGaleriaImage(file)
-    return uploadResult.url
+    setIsBulkUploadingImages(false)
+    setIsUploadingImage(false)
+
+    if (success > 0) {
+      toast.success(
+        `${success} imagen${success !== 1 ? 'es' : ''} agregada${success !== 1 ? 's' : ''} a la galería`
+      )
+    }
+    if (failed > 0) {
+      toast.error(
+        `${failed} imagen${failed !== 1 ? 'es' : ''} no se pudo${failed !== 1 ? 'ieron' : ''} subir`
+      )
+    }
   }
 
   const handleVideoUpload = async (data: {
@@ -297,15 +305,8 @@ export default function GaleriaPage() {
         <GaleriaUploadImagenDialog
           open={isUploadingImage}
           onOpenChange={setIsUploadingImage}
-          onSubmit={handleImageUpload}
-          isUploading={createMutation.isPending}
-          imageUrl={imageUrl}
-          setImageUrl={setImageUrl}
-          imageTitulo={imageTitulo}
-          setImageTitulo={setImageTitulo}
-          imageDescripcion={imageDescripcion}
-          setImageDescripcion={setImageDescripcion}
-          onImageFileUpload={handleImageFileUpload}
+          onBulkSubmit={handleBulkImageUpload}
+          isUploading={isBulkUploadingImages || createMutation.isPending}
         />
 
         <GaleriaUploadVideoDialog

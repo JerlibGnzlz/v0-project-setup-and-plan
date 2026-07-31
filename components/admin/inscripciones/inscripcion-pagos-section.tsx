@@ -1,18 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '@/components/ui/dialog'
-import { DollarSign, CheckCircle2, CreditCard, ImageIcon, Plus } from 'lucide-react'
+import { ComprobanteViewerDialog } from '@/components/admin/shared/comprobante-viewer-dialog'
+import { DollarSign, CheckCircle2, CreditCard, Plus } from 'lucide-react'
 import { type Inscripcion } from '@/lib/api/inscripciones'
 import { type PagosInfo } from '@/lib/hooks/use-inscripcion-utils'
 
@@ -172,35 +164,12 @@ export function InscripcionPagosSection({
 
                     {/* Ver comprobante si existe */}
                     {cuota.pago.comprobanteUrl && (
-                      <Dialog>
-                        <DialogTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 text-xs hover:bg-amber-50 dark:hover:bg-amber-950/30"
-                          >
-                            <ImageIcon className="size-3 mr-1" />
-                            Ver
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="max-w-2xl">
-                          <DialogHeader>
-                            <DialogTitle>Comprobante de Pago</DialogTitle>
-                            <DialogDescription>
-                              Pago {cuota.numero} - {inscripcion.nombre} {inscripcion.apellido}
-                              {cuota.pago.referencia && ` - ${cuota.pago.referencia}`}
-                            </DialogDescription>
-                          </DialogHeader>
-                          <div className="relative w-full h-[500px] rounded-lg overflow-hidden border bg-muted/30">
-                            <Image
-                              src={cuota.pago.comprobanteUrl}
-                              alt="Comprobante de pago"
-                              fill
-                              className="object-contain"
-                            />
-                          </div>
-                        </DialogContent>
-                      </Dialog>
+                      <ComprobanteViewerDialog
+                        comprobanteUrl={cuota.pago.comprobanteUrl}
+                        description={`Pago ${cuota.numero} - ${inscripcion.nombre} ${inscripcion.apellido}${
+                          cuota.pago.referencia ? ` - ${cuota.pago.referencia}` : ''
+                        }`}
+                      />
                     )}
 
                     {/* Si está PENDIENTE, mostrar mensaje informativo */}
