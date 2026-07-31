@@ -64,6 +64,25 @@ export function useUpdateGaleriaImagen() {
   })
 }
 
+export function useUpdateGaleriaActivityBulk() {
+  const queryClient = useQueryClient()
+  const { notifyChange } = useSmartSync()
+
+  return useMutation({
+    mutationFn: galeriaApi.updateActivityBulk,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['galeria'] })
+      notifyChange('galeria')
+      toast.success('Carpeta actualizada', {
+        description: `${data.updated} imagen${data.updated !== 1 ? 'es' : ''} reasignada${data.updated !== 1 ? 's' : ''}`,
+      })
+    },
+    onError: () => {
+      toast.error('Error al renombrar la carpeta de actividad')
+    },
+  })
+}
+
 export function useDeleteGaleriaImagen() {
   const queryClient = useQueryClient()
   const { notifyChange } = useSmartSync()

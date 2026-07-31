@@ -44,6 +44,16 @@ export const galeriaApi = {
     return response.data
   },
 
+  updateActivityBulk: async (data: {
+    ids: string[]
+    categoria: string
+    convencionId?: string | null
+    syncTituloFromLabel?: string
+  }): Promise<{ updated: number }> => {
+    const response = await apiClient.patch<{ updated: number }>('/galeria/bulk/activity', data)
+    return response.data
+  },
+
   delete: async (id: string): Promise<void> => {
     await apiClient.delete(`/galeria/${id}`)
   },

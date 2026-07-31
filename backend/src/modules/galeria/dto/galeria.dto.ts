@@ -1,4 +1,4 @@
-import { IsString, IsOptional, IsInt, IsBoolean, IsEnum, IsNumber } from 'class-validator'
+import { IsString, IsOptional, IsInt, IsBoolean, IsEnum, IsNumber, IsArray, ArrayMinSize, ValidateIf } from 'class-validator'
 
 export enum TipoGaleria {
   IMAGEN = 'IMAGEN',
@@ -103,4 +103,24 @@ export class UpdateGaleriaDto {
   @IsOptional()
   @IsNumber()
   thumbnailTime?: number
+}
+
+export class UpdateGaleriaActivityBulkDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsString({ each: true })
+  ids!: string[]
+
+  @IsString()
+  categoria!: string
+
+  @IsOptional()
+  @ValidateIf((_o, value) => value !== null)
+  @IsString()
+  convencionId?: string | null
+
+  /** Si se indica, actualiza titulo de fotos cuyo titulo coincide con este label (renombrar carpeta) */
+  @IsOptional()
+  @IsString()
+  syncTituloFromLabel?: string
 }

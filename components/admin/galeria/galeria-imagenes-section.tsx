@@ -5,12 +5,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ScrollReveal } from '@/components/scroll-reveal'
-import { FolderOpen, ImageIcon, Plus } from 'lucide-react'
+import { FolderOpen, ImageIcon, Plus, Pencil } from 'lucide-react'
 import { GaleriaImagenItem } from './galeria-imagen-item'
 import type { GaleriaImagen } from '@/lib/api/galeria'
 import {
   buildConvencionTitleMap,
   groupGaleriaImagenesByActivity,
+  type GaleriaActivityGroup,
 } from '@/lib/utils/galeria-activity'
 
 interface ConvencionOption {
@@ -24,6 +25,7 @@ interface GaleriaImagenesSectionProps {
   maxImagenes: number
   onUploadClick: () => void
   onDelete: (id: string) => void
+  onEditActivity: (group: GaleriaActivityGroup) => void
 }
 
 export function GaleriaImagenesSection({
@@ -32,6 +34,7 @@ export function GaleriaImagenesSection({
   maxImagenes,
   onUploadClick,
   onDelete,
+  onEditActivity,
 }: GaleriaImagenesSectionProps) {
   const activityGroups = useMemo(() => {
     const convencionTitles = buildConvencionTitleMap(convenciones)
@@ -66,7 +69,7 @@ export function GaleriaImagenesSection({
             </CardTitle>
             <CardDescription>
               {maxImagenes === Infinity
-                ? 'Las imágenes se agrupan por actividad. En la landing se muestran hasta 4 fotos por actividad.'
+                ? 'Las imágenes se agrupan por actividad. Usa el lápiz en cada carpeta para renombrar o reasignar.'
                 : `Sube hasta ${maxImagenes} imágenes para mostrar en la galería de la landing`}
             </CardDescription>
           </div>
@@ -99,6 +102,17 @@ export function GaleriaImagenesSection({
                   <div className="flex items-center gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-500/20">
                     <FolderOpen className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
                     <h3 className="font-semibold text-sm sm:text-base">{group.label}</h3>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-amber-700 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-950/40"
+                      onClick={() => onEditActivity(group)}
+                      title="Renombrar carpeta de actividad"
+                    >
+                      <Pencil className="size-3.5 mr-1" />
+                      Renombrar
+                    </Button>
                     <Badge variant="outline" className="text-xs ml-auto">
                       {group.imagenes.length} foto{group.imagenes.length !== 1 ? 's' : ''}
                     </Badge>

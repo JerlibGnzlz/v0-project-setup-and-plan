@@ -9,12 +9,13 @@ import {
   useGaleria,
   useCreateGaleriaImagen,
   useUpdateGaleriaImagen,
+  useUpdateGaleriaActivityBulk,
   useDeleteGaleriaImagen,
 } from '@/lib/hooks/use-galeria'
 import { useConvenciones } from '@/lib/hooks/use-convenciones'
 import { uploadApi } from '@/lib/api/upload'
 import { galeriaApi, type GaleriaImagen, type TipoGaleria } from '@/lib/api/galeria'
-import type { GaleriaActivityContext } from '@/lib/utils/galeria-activity'
+import type { GaleriaActivityContext, GaleriaActivityGroup } from '@/lib/utils/galeria-activity'
 import {
   GaleriaHeader,
   GaleriaImagenesSection,
@@ -23,6 +24,7 @@ import {
   type GaleriaBulkImageItem,
   GaleriaUploadVideoDialog,
   GaleriaEditVideoDialog,
+  GaleriaEditActivityDialog,
   GaleriaDeleteDialog,
 } from '@/components/admin/galeria'
 
@@ -37,6 +39,7 @@ export default function GaleriaPage() {
   const [isBulkUploadingImages, setIsBulkUploadingImages] = useState(false)
   const [isUploadingVideo, setIsUploadingVideo] = useState(false)
   const [deleteId, setDeleteId] = useState<string | null>(null)
+  const [activityGroupToEdit, setActivityGroupToEdit] = useState<GaleriaActivityGroup | null>(null)
 
   // Estados para video
   const [videoTitulo, setVideoTitulo] = useState<string>('')
@@ -60,6 +63,7 @@ export default function GaleriaPage() {
   const queryClient = useQueryClient()
   const createMutation = useCreateGaleriaImagen()
   const updateMutation = useUpdateGaleriaImagen()
+  const updateActivityBulkMutation = useUpdateGaleriaActivityBulk()
   const deleteMutation = useDeleteGaleriaImagen()
 
   // Separar imágenes y videos
@@ -281,6 +285,20 @@ export default function GaleriaPage() {
     }
   }
 
+  const handleEditActivity = async (
+    ids: string[],
+    activity: GaleriaActivityContext,
+    previousLabel: string
+  ) => {
+    await updateActivityBulkMutation.mutateAsync({
+      ids,
+      categoria: activity.categoria,
+      convencionId: activity.convencionId ?? null,
+      syncTituloFromLabel: previousLabel,
+    })
+    setActivityGroupToEdit(null)
+  }
+
   const openEditVideo = useCallback((video: GaleriaImagen) => {
     setEditingVideo(video)
   }, [])
@@ -306,6 +324,7 @@ export default function GaleriaPage() {
           maxImagenes={MAX_IMAGENES}
           onUploadClick={() => setIsUploadingImage(true)}
           onDelete={id => setDeleteId(id)}
+          onEditActivity={setActivityGroupToEdit}
         />
 
         <GaleriaVideosSection
@@ -355,6 +374,15 @@ export default function GaleriaPage() {
           onSave={handleSaveVideoEdit}
           isSaving={isSavingEdit}
           maxDuration={MAX_VIDEO_DURATION}
+        />
+
+        <GaleriaEditActivityDialog
+          open={!!activityGroupToEdit}
+          onOpenChange={open => !open && setActivityGroupToEdit(null)}
+          group={activityGroupToEdit}
+          convenciones={convenciones.map(c => ({ id: c.id, titulo: c.titulo }))}
+          onSubmit={handleEditActivity}
+          isSaving={updateActivityBulkMutation.isPending}
         />
 
         <GaleriaDeleteDialog

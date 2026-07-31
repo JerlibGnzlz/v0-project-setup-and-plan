@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { PrismaService } from '../../prisma/prisma.service'
 import { AuditService } from '../../common/services/audit.service'
-import { CreateGaleriaDto, UpdateGaleriaDto, TipoGaleria } from './dto/galeria.dto'
+import { CreateGaleriaDto, UpdateGaleriaDto, UpdateGaleriaActivityBulkDto, TipoGaleria } from './dto/galeria.dto'
 import { BaseService } from '../../common/base.service'
 import { GaleriaImagen } from '@prisma/client'
 import { PrismaModelDelegate } from '../../common/types/prisma.types'
@@ -165,6 +165,67 @@ export class GaleriaService extends BaseService<GaleriaImagen, CreateGaleriaDto,
     }
 
     return updatedItem
+  }
+
+  /**
+   * Reasigna actividad/convención a varias imágenes de la galería
+   */
+  async updateActivityBulk(
+    dto: UpdateGaleriaActivityBulkDto,
+    userId?: string,
+    userEmail?: string,
+    ipAddress?: string
+  ): Promise<{ updated: number }> {
+    const result = await this.prisma.galeriaImagen.updateMany({
+      where: { id: { in: dto.ids } },
+      data: {
+        categoria: dto.categoria,
+        convencionId: dto.convencionId ?? null,
+      },
+    })
+
+    let titulosActualizados = 0
+    if (dto.syncTituloFromLabel?.trim()) {
+      const fromLabel = dto.syncTituloFromLabel.trim().toLowerCase()
+      const items = await this.prisma.galeriaImagen.findMany({
+        where: { id: { in: dto.ids } },
+        select: { id: true, titulo: true },
+      })
+
+      for (const item of items) {
+        if (item.titulo.trim().toLowerCase() !== fromLabel) continue
+        await this.prisma.galeriaImagen.update({
+          where: { id: item.id },
+          data: { titulo: dto.categoria },
+        })
+        titulosActualizados++
+      }
+    }
+
+    this.logger.log(
+      `📁 Actividad actualizada en ${result.count} elemento(s): ${dto.categoria}${titulosActualizados > 0 ? ` (${titulosActualizados} títulos)` : ''}`
+    )
+
+    if (userId) {
+      await this.auditService.log({
+        entityType: 'GALERIA',
+        entityId: dto.ids[0],
+        action: 'UPDATE',
+        userId,
+        userEmail,
+        ipAddress,
+        metadata: {
+          bulk: true,
+          ids: dto.ids,
+          categoria: dto.categoria,
+          convencionId: dto.convencionId ?? null,
+          syncTituloFromLabel: dto.syncTituloFromLabel ?? null,
+          updated: result.count,
+        },
+      })
+    }
+
+    return { updated: result.count }
   }
 
   /**
