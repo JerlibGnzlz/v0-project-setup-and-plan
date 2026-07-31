@@ -30,6 +30,10 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { QueryProvider } from '@/lib/providers/query-provider'
+import {
+  buildConvencionTitleMap,
+  groupGaleriaImagenesByActivity,
+} from '@/lib/utils/galeria-activity'
 
 // Helper para verificar si URL es local
 function isLocalUrl(url: string): boolean {
@@ -230,6 +234,19 @@ function GaleriaPageContent() {
     return Array.from(cats).sort()
   }, [galeria])
 
+  const convencionTitles = useMemo(
+    () => buildConvencionTitleMap(convenciones.map(c => ({ id: c.id, titulo: c.titulo }))),
+    [convenciones]
+  )
+
+  const imagenGroups = useMemo(
+    () => groupGaleriaImagenesByActivity(todasImagenes, convencionTitles),
+    [todasImagenes, convencionTitles]
+  )
+
+  const showGroupedImagenes =
+    !searchQuery && selectedConvencion === 'all' && selectedCategoria === 'all'
+
   // Handlers para lightbox
   const openLightbox = (index: number) => {
     setSelectedImageIndex(index)
@@ -241,7 +258,7 @@ function GaleriaPageContent() {
   }
 
   const nextImage = () => {
-    if (selectedImageIndex < imagenes.length - 1) {
+    if (selectedImageIndex < todasImagenes.length - 1) {
       setSelectedImageIndex(selectedImageIndex + 1)
     } else {
       setSelectedImageIndex(0)
@@ -252,7 +269,7 @@ function GaleriaPageContent() {
     if (selectedImageIndex > 0) {
       setSelectedImageIndex(selectedImageIndex - 1)
     } else {
-      setSelectedImageIndex(imagenes.length - 1)
+      setSelectedImageIndex(todasImagenes.length - 1)
     }
   }
 
@@ -442,40 +459,91 @@ function GaleriaPageContent() {
             ) : (
               <>
                 {/* Imágenes */}
-                {imagenes.length > 0 && (
+                {(showGroupedImagenes ? todasImagenes.length > 0 : imagenes.length > 0) && (
                   <div className="mb-16">
-                    <div className="flex items-center gap-3 mb-8">
-                      <div className="p-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/25">
-                        <ImageIcon className="size-5 text-white" />
-                      </div>
-                      <h2 className="text-2xl font-bold text-white">Fotografías</h2>
-                      <div className="flex-1 h-px bg-gradient-to-r from-emerald-500/50 to-transparent ml-4" />
-                      <span className="text-white/40 text-sm">{imagenes.length} imágenes</span>
-                    </div>
-
-                    <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                      {imagenes.map((image: GaleriaImagen, index: number) => (
-                        <div
-                          key={image.id}
-                          className="relative cursor-pointer group"
-                          onClick={() => openLightbox(index)}
-                        >
-                          <div className="relative aspect-square overflow-hidden rounded-xl border border-white/10 group-hover:border-emerald-500/50 transition-all duration-500">
-                            <ImageWithSkeleton
-                              src={image.imagenUrl || '/placeholder.svg'}
-                              alt={image.titulo}
-                              className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#0a1628] via-transparent to-transparent opacity-70 group-hover:opacity-40 transition-opacity duration-300" />
-                            {image.titulo && (
-                              <div className="absolute bottom-0 left-0 right-0 p-3 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
-                                <p className="text-white text-sm font-medium truncate">{image.titulo}</p>
+                    {showGroupedImagenes ? (
+                      <div className="space-y-12">
+                        {imagenGroups.map(group => (
+                          <div key={group.key}>
+                            <div className="flex items-center gap-3 mb-8">
+                              <div className="p-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/25">
+                                <ImageIcon className="size-5 text-white" />
                               </div>
-                            )}
+                              <h2 className="text-2xl font-bold text-white">{group.label}</h2>
+                              <div className="flex-1 h-px bg-gradient-to-r from-emerald-500/50 to-transparent ml-4" />
+                              <span className="text-white/40 text-sm">
+                                {group.imagenes.length} imágenes
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                              {group.imagenes.map((image: GaleriaImagen) => {
+                                const globalIndex = todasImagenes.findIndex(img => img.id === image.id)
+                                return (
+                                <div
+                                  key={image.id}
+                                  className="relative cursor-pointer group"
+                                  onClick={() => openLightbox(globalIndex >= 0 ? globalIndex : 0)}
+                                >
+                                  <div className="relative aspect-square overflow-hidden rounded-xl border border-white/10 group-hover:border-emerald-500/50 transition-all duration-500">
+                                    <ImageWithSkeleton
+                                      src={image.imagenUrl || '/placeholder.svg'}
+                                      alt={image.titulo}
+                                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-[#0a1628] via-transparent to-transparent opacity-70 group-hover:opacity-40 transition-opacity duration-300" />
+                                    {image.titulo && (
+                                      <div className="absolute bottom-0 left-0 right-0 p-3 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
+                                        <p className="text-white text-sm font-medium truncate">
+                                          {image.titulo}
+                                        </p>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                                )
+                              })}
+                            </div>
                           </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-3 mb-8">
+                          <div className="p-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 shadow-lg shadow-emerald-500/25">
+                            <ImageIcon className="size-5 text-white" />
+                          </div>
+                          <h2 className="text-2xl font-bold text-white">Fotografías</h2>
+                          <div className="flex-1 h-px bg-gradient-to-r from-emerald-500/50 to-transparent ml-4" />
+                          <span className="text-white/40 text-sm">{imagenes.length} imágenes</span>
                         </div>
-                      ))}
-                    </div>
+
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                          {imagenes.map((image: GaleriaImagen, index: number) => (
+                            <div
+                              key={image.id}
+                              className="relative cursor-pointer group"
+                              onClick={() => openLightbox(index)}
+                            >
+                              <div className="relative aspect-square overflow-hidden rounded-xl border border-white/10 group-hover:border-emerald-500/50 transition-all duration-500">
+                                <ImageWithSkeleton
+                                  src={image.imagenUrl || '/placeholder.svg'}
+                                  alt={image.titulo}
+                                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-[#0a1628] via-transparent to-transparent opacity-70 group-hover:opacity-40 transition-opacity duration-300" />
+                                {image.titulo && (
+                                  <div className="absolute bottom-0 left-0 right-0 p-3 transform translate-y-2 group-hover:translate-y-0 transition-transform duration-300">
+                                    <p className="text-white text-sm font-medium truncate">
+                                      {image.titulo}
+                                    </p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
                   </div>
                 )}
 
@@ -616,9 +684,9 @@ function GaleriaPageContent() {
       <Footer />
 
       {/* Lightbox */}
-      {lightboxOpen && imagenes.length > 0 && (
+      {lightboxOpen && todasImagenes.length > 0 && (
         <ImageLightbox
-          images={imagenes}
+          images={todasImagenes}
           currentIndex={selectedImageIndex}
           onClose={closeLightbox}
           onNext={nextImage}

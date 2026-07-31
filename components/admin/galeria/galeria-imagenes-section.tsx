@@ -1,15 +1,26 @@
 'use client'
 
+import { useMemo } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ScrollReveal } from '@/components/scroll-reveal'
-import { ImageIcon, Plus } from 'lucide-react'
+import { FolderOpen, ImageIcon, Plus } from 'lucide-react'
 import { GaleriaImagenItem } from './galeria-imagen-item'
 import type { GaleriaImagen } from '@/lib/api/galeria'
+import {
+  buildConvencionTitleMap,
+  groupGaleriaImagenesByActivity,
+} from '@/lib/utils/galeria-activity'
+
+interface ConvencionOption {
+  id: string
+  titulo: string
+}
 
 interface GaleriaImagenesSectionProps {
   imagenes: GaleriaImagen[]
+  convenciones: ConvencionOption[]
   maxImagenes: number
   onUploadClick: () => void
   onDelete: (id: string) => void
@@ -17,10 +28,16 @@ interface GaleriaImagenesSectionProps {
 
 export function GaleriaImagenesSection({
   imagenes,
+  convenciones,
   maxImagenes,
   onUploadClick,
   onDelete,
 }: GaleriaImagenesSectionProps) {
+  const activityGroups = useMemo(() => {
+    const convencionTitles = buildConvencionTitleMap(convenciones)
+    return groupGaleriaImagenesByActivity(imagenes, convencionTitles)
+  }, [imagenes, convenciones])
+
   return (
     <ScrollReveal>
       <Card className="border-amber-200/50 dark:border-amber-500/20 bg-gradient-to-br from-white to-amber-50/30 dark:from-background dark:to-amber-950/20 overflow-hidden">
@@ -38,12 +55,18 @@ export function GaleriaImagenesSection({
                 variant="outline"
                 className="border-amber-300 dark:border-amber-500/50 text-amber-700 dark:text-amber-300"
               >
-                {imagenes.length}{maxImagenes !== Infinity && `/${maxImagenes}`}
+                {imagenes.length}
+                {maxImagenes !== Infinity && `/${maxImagenes}`}
               </Badge>
+              {activityGroups.length > 0 && (
+                <Badge variant="secondary" className="text-xs">
+                  {activityGroups.length} actividad{activityGroups.length !== 1 ? 'es' : ''}
+                </Badge>
+              )}
             </CardTitle>
             <CardDescription>
-              {maxImagenes === Infinity 
-                ? 'Agrega todas las imágenes que desees. Las primeras 4 se mostrarán en la landing page, el resto en la galería completa.'
+              {maxImagenes === Infinity
+                ? 'Las imágenes se agrupan por actividad. Las primeras 4 de la landing siguen siendo globales.'
                 : `Sube hasta ${maxImagenes} imágenes para mostrar en la galería de la landing`}
             </CardDescription>
           </div>
@@ -66,13 +89,31 @@ export function GaleriaImagenesSection({
                 No hay imágenes en la galería
               </p>
               <p className="text-sm text-amber-600/70 dark:text-amber-400/70">
-                Agrega imágenes para mostrarlas en la landing page
+                Agrega imágenes y asígnalas a una actividad o convención
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              {imagenes.map(imagen => (
-                <GaleriaImagenItem key={imagen.id} imagen={imagen} onDelete={onDelete} />
+            <div className="space-y-8">
+              {activityGroups.map(group => (
+                <section key={group.key} className="space-y-3">
+                  <div className="flex items-center gap-2 pb-2 border-b border-amber-200/60 dark:border-amber-500/20">
+                    <FolderOpen className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <h3 className="font-semibold text-sm sm:text-base">{group.label}</h3>
+                    <Badge variant="outline" className="text-xs ml-auto">
+                      {group.imagenes.length} foto{group.imagenes.length !== 1 ? 's' : ''}
+                    </Badge>
+                  </div>
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    {group.imagenes.map(imagen => (
+                      <GaleriaImagenItem
+                        key={imagen.id}
+                        imagen={imagen}
+                        activityLabel={group.label}
+                        onDelete={onDelete}
+                      />
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
           )}
@@ -81,33 +122,3 @@ export function GaleriaImagenesSection({
     </ScrollReveal>
   )
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

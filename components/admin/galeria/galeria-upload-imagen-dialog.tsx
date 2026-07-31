@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,22 +14,41 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { cn } from '@/lib/utils'
+import type { GaleriaActivityContext } from '@/lib/utils/galeria-activity'
 
 export interface GaleriaBulkImageItem {
   file: File
   titulo: string
 }
 
+interface ConvencionOption {
+  id: string
+  titulo: string
+}
+
 interface GaleriaUploadImagenDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onBulkSubmit: (items: GaleriaBulkImageItem[], descripcion: string) => Promise<void>
+  convenciones: ConvencionOption[]
+  onBulkSubmit: (
+    items: GaleriaBulkImageItem[],
+    descripcion: string,
+    activity: GaleriaActivityContext
+  ) => Promise<void>
   isUploading: boolean
 }
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 const MAX_SIZE_MB = 5
+const CUSTOM_ACTIVITY_VALUE = '__custom__'
 
 function tituloFromFileName(fileName: string): string {
   const base = fileName.replace(/\.[^.]+$/, '')
@@ -49,24 +68,37 @@ function validateImageFile(file: File): string | null {
 export function GaleriaUploadImagenDialog({
   open,
   onOpenChange,
+  convenciones,
   onBulkSubmit,
   isUploading,
 }: GaleriaUploadImagenDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [items, setItems] = useState<GaleriaBulkImageItem[]>([])
   const [descripcion, setDescripcion] = useState('')
+  const [activityMode, setActivityMode] = useState<'convencion' | 'custom'>('convencion')
+  const [selectedConvencionId, setSelectedConvencionId] = useState('')
+  const [customActivityName, setCustomActivityName] = useState('')
   const [isDragging, setIsDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (open && convenciones.length > 0 && !selectedConvencionId) {
+      setSelectedConvencionId(convenciones[0].id)
+    }
+  }, [open, convenciones, selectedConvencionId])
 
   const resetForm = useCallback(() => {
     setItems([])
     setDescripcion('')
+    setActivityMode(convenciones.length > 0 ? 'convencion' : 'custom')
+    setSelectedConvencionId(convenciones[0]?.id ?? '')
+    setCustomActivityName('')
     setError(null)
     setIsDragging(false)
     if (inputRef.current) {
       inputRef.current.value = ''
     }
-  }, [])
+  }, [convenciones])
 
   const handleClose = () => {
     if (isUploading) return
@@ -128,6 +160,27 @@ export function GaleriaUploadImagenDialog({
     setItems(prev => prev.filter((_, i) => i !== index))
   }
 
+  const resolveActivity = (): GaleriaActivityContext | null => {
+    if (activityMode === 'convencion') {
+      const convencion = convenciones.find(c => c.id === selectedConvencionId)
+      if (!convencion) {
+        setError('Selecciona una actividad / convención')
+        return null
+      }
+      return {
+        convencionId: convencion.id,
+        categoria: convencion.titulo,
+      }
+    }
+
+    const categoria = customActivityName.trim()
+    if (!categoria) {
+      setError('Ingresa el nombre de la actividad')
+      return null
+    }
+    return { categoria }
+  }
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (items.length === 0) return
@@ -138,9 +191,17 @@ export function GaleriaUploadImagenDialog({
       return
     }
 
-    await onBulkSubmit(items, descripcion.trim())
+    const activity = resolveActivity()
+    if (!activity) return
+
+    await onBulkSubmit(items, descripcion.trim(), activity)
     handleClose()
   }
+
+  const selectedActivityLabel =
+    activityMode === 'convencion'
+      ? convenciones.find(c => c.id === selectedConvencionId)?.titulo
+      : customActivityName.trim()
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
@@ -148,11 +209,54 @@ export function GaleriaUploadImagenDialog({
         <DialogHeader>
           <DialogTitle>Agregar Imágenes</DialogTitle>
           <DialogDescription>
-            Selecciona una o varias imágenes para subir a la galería de la landing page
+            Elige la actividad y sube una o varias imágenes. Quedarán agrupadas por actividad en
+            la galería.
           </DialogDescription>
         </DialogHeader>
 
         <form className="space-y-4" onSubmit={handleSubmit}>
+          <div className="space-y-2">
+            <Label>Actividad / Convención *</Label>
+            <Select
+              value={activityMode === 'convencion' ? selectedConvencionId : CUSTOM_ACTIVITY_VALUE}
+              onValueChange={value => {
+                if (value === CUSTOM_ACTIVITY_VALUE) {
+                  setActivityMode('custom')
+                  return
+                }
+                setActivityMode('convencion')
+                setSelectedConvencionId(value)
+              }}
+              disabled={isUploading}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Selecciona actividad" />
+              </SelectTrigger>
+              <SelectContent>
+                {convenciones.map(conv => (
+                  <SelectItem key={conv.id} value={conv.id}>
+                    {conv.titulo}
+                  </SelectItem>
+                ))}
+                <SelectItem value={CUSTOM_ACTIVITY_VALUE}>Otra actividad...</SelectItem>
+              </SelectContent>
+            </Select>
+            {activityMode === 'custom' && (
+              <Input
+                value={customActivityName}
+                onChange={e => setCustomActivityName(e.target.value)}
+                placeholder="Ej: Convención 2026 - Buenos Aires"
+                disabled={isUploading}
+                required
+              />
+            )}
+            {selectedActivityLabel && (
+              <p className="text-xs text-muted-foreground">
+                Las imágenes se agruparán en: <strong>{selectedActivityLabel}</strong>
+              </p>
+            )}
+          </div>
+
           <div className="space-y-2">
             <Label>Imágenes *</Label>
             <input
@@ -196,7 +300,10 @@ export function GaleriaUploadImagenDialog({
 
           {items.length > 0 && (
             <div className="space-y-2">
-              <Label>{items.length} imagen{items.length !== 1 ? 'es' : ''} seleccionada{items.length !== 1 ? 's' : ''}</Label>
+              <Label>
+                {items.length} imagen{items.length !== 1 ? 'es' : ''} seleccionada
+                {items.length !== 1 ? 's' : ''}
+              </Label>
               <div className="max-h-[240px] overflow-y-auto space-y-2 rounded-lg border p-2">
                 {items.map((item, index) => (
                   <div key={`${item.file.name}-${index}`} className="flex items-center gap-2">

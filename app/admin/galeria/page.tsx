@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useCallback } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -10,8 +11,10 @@ import {
   useUpdateGaleriaImagen,
   useDeleteGaleriaImagen,
 } from '@/lib/hooks/use-galeria'
+import { useConvenciones } from '@/lib/hooks/use-convenciones'
 import { uploadApi } from '@/lib/api/upload'
-import type { GaleriaImagen, TipoGaleria } from '@/lib/api/galeria'
+import { galeriaApi, type GaleriaImagen, type TipoGaleria } from '@/lib/api/galeria'
+import type { GaleriaActivityContext } from '@/lib/utils/galeria-activity'
 import {
   GaleriaHeader,
   GaleriaImagenesSection,
@@ -53,6 +56,8 @@ export default function GaleriaPage() {
   const [isSavingEdit, setIsSavingEdit] = useState(false)
 
   const { data: galeria = [], isLoading } = useGaleria()
+  const { data: convenciones = [], isLoading: isLoadingConvenciones } = useConvenciones()
+  const queryClient = useQueryClient()
   const createMutation = useCreateGaleriaImagen()
   const updateMutation = useUpdateGaleriaImagen()
   const deleteMutation = useDeleteGaleriaImagen()
@@ -75,7 +80,11 @@ export default function GaleriaPage() {
   }, [videoPreview])
 
   // Handlers
-  const handleBulkImageUpload = async (items: GaleriaBulkImageItem[], descripcion: string) => {
+  const handleBulkImageUpload = async (
+    items: GaleriaBulkImageItem[],
+    descripcion: string,
+    activity: GaleriaActivityContext
+  ) => {
     setIsBulkUploadingImages(true)
     let success = 0
     let failed = 0
@@ -85,11 +94,13 @@ export default function GaleriaPage() {
       const item = items[i]
       try {
         const uploadResult = await uploadApi.uploadGaleriaImage(item.file)
-        await createMutation.mutateAsync({
+        await galeriaApi.create({
           titulo: item.titulo.trim(),
           descripcion: descripcion || undefined,
           imagenUrl: uploadResult.url,
           tipo: 'IMAGEN' as TipoGaleria,
+          categoria: activity.categoria,
+          convencionId: activity.convencionId,
           activa: true,
           orden: startOrder + i,
         })
@@ -104,12 +115,14 @@ export default function GaleriaPage() {
       }
     }
 
+    await queryClient.invalidateQueries({ queryKey: ['galeria'] })
+
     setIsBulkUploadingImages(false)
     setIsUploadingImage(false)
 
     if (success > 0) {
       toast.success(
-        `${success} imagen${success !== 1 ? 'es' : ''} agregada${success !== 1 ? 's' : ''} a la galería`
+        `${success} imagen${success !== 1 ? 'es' : ''} agregada${success !== 1 ? 's' : ''} en "${activity.categoria}"`
       )
     }
     if (failed > 0) {
@@ -272,7 +285,7 @@ export default function GaleriaPage() {
     setEditingVideo(video)
   }, [])
 
-  if (isLoading) {
+  if (isLoading || isLoadingConvenciones) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-20 w-full" />
@@ -289,6 +302,7 @@ export default function GaleriaPage() {
 
         <GaleriaImagenesSection
           imagenes={imagenes}
+          convenciones={convenciones.map(c => ({ id: c.id, titulo: c.titulo }))}
           maxImagenes={MAX_IMAGENES}
           onUploadClick={() => setIsUploadingImage(true)}
           onDelete={id => setDeleteId(id)}
@@ -305,8 +319,9 @@ export default function GaleriaPage() {
         <GaleriaUploadImagenDialog
           open={isUploadingImage}
           onOpenChange={setIsUploadingImage}
+          convenciones={convenciones.map(c => ({ id: c.id, titulo: c.titulo }))}
           onBulkSubmit={handleBulkImageUpload}
-          isUploading={isBulkUploadingImages || createMutation.isPending}
+          isUploading={isBulkUploadingImages}
         />
 
         <GaleriaUploadVideoDialog
